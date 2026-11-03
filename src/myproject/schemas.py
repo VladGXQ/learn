@@ -1,4 +1,7 @@
-from pydantic import BaseModel
+from typing import Annotated
+
+from pydantic import BaseModel, EmailStr, StringConstraints
+from starlette.convertors import StringConvertor
 
 
 class StatusResponse(BaseModel):
@@ -9,11 +12,11 @@ class emailResponse(BaseModel):
     email: str
 
 
-class User(BaseModel):
-    login: str
-    name: str
-    email: str
-    password: str
+class UserCreate(BaseModel):
+    login: Annotated[str, StringConstraints(min_length=1)]
+    name: Annotated[str, StringConstraints(min_length=1)]
+    email: EmailStr
+    password: Annotated[str, StringConstraints(min_length=6, max_length=32)]
 
 
 class UserResponse(BaseModel):
@@ -28,3 +31,8 @@ class PetCreate(BaseModel):
 class petResponse(BaseModel):
     id: int
     name: str
+
+
+class UserRole(str):
+    ADMIN = "admin"
+    USER = "user"
