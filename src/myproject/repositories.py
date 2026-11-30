@@ -1,23 +1,24 @@
-from myproject.models import User
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from myproject.models import User, Pet
 from myproject.schemas import petResponse
 
 
 class UserRepository:
-    def __init__(self):
-        self.__last_id = 0
-        self.__table = dict[int, User]()
+    def __init__(self): ...
 
-    async def save(self, user: User):
-        user.id = self.__last_id
-        self.__table[self.__last_id] = user
-        self.__last_id += 1
+    async def save(self, user: User, session: AsyncSession):
+        session.add(user)
+        await session.commit()
 
-    async def get_by_id(self, id: int) -> User | None:
-        return self.__table.get(id)
+    async def get_by_id(self, id: int, session: AsyncSession) -> User | None:
+        return await session.get(User, id)
 
-    async def get_all(self) -> list[User]:
-
-        return list(self.__table.values())
+    async def get_all(self, session: AsyncSession) -> list[User]:
+        q = select(User).order_by
+        s = await session.execute(q)
+        return list(s.scalars().all())
 
     async def check_vse(self, login: str, email: str) -> bool:
         for existing_user in self.__table.values():
@@ -27,17 +28,22 @@ class UserRepository:
 
 
 class PetsRepository:
-    def __init__(self):
-        self.__next_id = 1
-        self.__table = dict[int, petResponse]()
+    def __init__(self): ...
 
-    async def save(self, pet: petResponse):
-        pet.id = self.__next_id
-        self.__table[self.__next_id] = pet
-        self.__next_id += 1
+    async def save(self, pet: Pet, session: AsyncSession):
+        session.add(pet)
+        await session.commit()
+        await session.refresh(pet)
 
-    async def get_by_id(self, id: int) -> petResponse | None:
-        return self.__table.get(id)
+    async def get_by_id(self, id: int, session: AsyncSession) -> Pet | None:
+        return await session.get(Pet, id)
 
-    async def get_all(self) -> list[petResponse]:
-        return list(self.__table.values())
+    async def get_all(self, session: AsyncSession) -> list[Pet]:
+        q = select(Pet).order_by(Pet.id)
+        s = await session.execute(q)
+        return list(s.scalars().all())
+
+    async def get_by_name(self, name: str, session: AsyncSession) -> list[Pet]:
+        q = select(Pet).where(Pet.name == name)
+        s = await session.execute(q)
+        return list(s.scalars().all())

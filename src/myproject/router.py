@@ -1,26 +1,23 @@
-from collections import UserString
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, status
-from myproject.models import User
-from myproject.schemas import (
-    StatusResponse,
-    UserResponse,
-    emailResponse,
-    PetCreate,
-    petResponse,
-    UserCreate,
-)
 from fastapi.exceptions import HTTPException
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from starlette.status import HTTP_201_CREATED, HTTP_409_CONFLICT
 
-from myproject.services import UserService, PetService
-
+from myproject.models import User
+from myproject.schemas import (
+    PetCreate,
+    StatusResponse,
+    UserCreate,
+    UserResponse,
+    emailResponse,
+    petResponse,
+)
+from myproject.services import PetService, UserService
 
 router = APIRouter()
 users_database = dict[str, User]()
-pets_database: dict[int, petResponse] = {}
-next_pet_id = 1
 
 
 def get_user_service(request: Request) -> UserService:
@@ -33,6 +30,17 @@ def get_pet_service(request: Request) -> PetService:
 
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
 PetServiceDep = Annotated[PetService, Depends(get_pet_service)]
+
+
+async def get_session(request: Request) -> AsyncSession:
+    async_session_maker: async_sessionmaker[AsyncSession] = (
+        request.app.state.async_session_maker
+    )
+    async with async_session_maker() as sess:
+        yield sess
+
+
+SessionDep = Annotated[AsyncSession, Depends(get_session)]
 
 
 @router.get("/status")
@@ -62,34 +70,52 @@ def get_user(login: str) -> UserResponse:
 
 # Создание животного
 @router.post("/pets", status_code=201)
-async def create_pet(pet: PetCreate, pet_service: PetServiceDep) -> int:
-    create_pet_response = await pet_service.create_pet(pet)
+async def create_pet(
+    pet: PetCreate,
+    pet_service: PetServiceDep,
+    session: SessionDep,
+) -> int:
+    create_pet_response = await pet_service.create_pet(pet, session)
     return create_pet_response.id
+
+
+@router.get("/pets/search")
+async def search_pets(
+    name: str,
+    pet_service: PetServiceDep,
+    session: SessionDep,
+) -> list[petResponse]:
+    return await pet_service.get_pets_by_name(name, session)
 
 
 # Получение животного по ID
 @router.get("/pets/{pet_id}")
-async def get_pet(pet_id: int, pet_service: PetServiceDep) -> petResponse:
-    model = await pet_service.get_pet_by_id(pet_id)
+async def get_pet(
+    pet_id: int,
+    pet_service: PetServiceDep,
+    session: SessionDep,
+) -> petResponse:
+    model = await pet_service.get_pet_by_id(pet_id, session)
     return model
 
 
 # Получение всех животных
 @router.get("/pets")
-async def get_all_pets(pet_service: PetServiceDep) -> list[petResponse]:
-    return await pet_service.get_all_pets()
+async def get_all_pets(
+    pet_service: PetServiceDep,
+    session: SessionDep,
+) -> list[petResponse]:
+    return await pet_service.get_all_pets(session)
 
 
 @router.post(
     "/signup",
     status_code=HTTP_201_CREATED,
 )
-async def signup(user: UserCreate, user_service: UserServiceDep) -> UserResponse:
-    create_user_response = await user_service.signup(user)
-    return UserResponse(
-        name=create_user_response.name,
-        email=create_user_response.email,
-    )
+async def signup(
+    user: UserCreate, user_service: UserServiceDep, session: SessionDep
+) -> UserResponse:
+    await user_service.signup(user, session)
 
 
 @router.get("/users/id/{id}")

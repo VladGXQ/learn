@@ -5,10 +5,12 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "email-validator>=2.3.0",
     "fastapi>=0.150.0",
     "pydantic>=2.14.1",
     "pydantic-settings>=2.16.0",
     "ruff>=0.16.10",
+    "sqlalchemy[aiosqlite]>=2.1.9",
     "uvicorn>=0.54.0",
 ]
 
