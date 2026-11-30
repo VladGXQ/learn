@@ -8,3 +8,11 @@ wheels/
 
 # Virtual environments
 .venv
+*.db
+*.sqlite3
+*.sqlite
+.DS_Store
+.vscode/
+*.db-shm
+*.db-wal
+.env
