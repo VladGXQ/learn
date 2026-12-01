@@ -1,8 +1,7 @@
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from myproject.models import User, Pet
-from myproject.schemas import petResponse
+from myproject.models import Pet, User
 
 
 class UserRepository:
@@ -12,16 +11,21 @@ class UserRepository:
         session.add(user)
         await session.commit()
 
+    async def exists_by_id(self, id: int, session: AsyncSession) -> bool:
+        q = select(User).where(User.id == id)
+        s = await session.execute(q)
+        return s.scalar_one_or_none() is not None
+
     async def get_by_id(self, id: int, session: AsyncSession) -> User | None:
         return await session.get(User, id)
 
     async def get_all(self, session: AsyncSession) -> list[User]:
-        q = select(User).order_by
+        q = select(User).order_by(User.id)
         s = await session.execute(q)
         return list(s.scalars().all())
 
-    async def check_vse(self, login: str, email: str) -> bool:
-        for existing_user in self.__table.values():
+    async def check_vse(self, login: str, email: str, all_users: list[User]) -> bool:
+        for existing_user in all_users:
             if existing_user.login == login or existing_user.email == email:
                 return False
         return True

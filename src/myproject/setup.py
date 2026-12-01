@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from myproject.db import engine, init_db, ssession
 from myproject.repositories import PetsRepository, UserRepository
 from myproject.router import router
-from myproject.services import PetService, UserService
+from myproject.services import ArticleService, PetService, UserService
 
 
 @asynccontextmanager
@@ -21,6 +21,7 @@ app = FastAPI(lifespan=lifespan)
 app.state.async_session_maker = ssession
 user_repository = UserRepository()
 app.state.user_service = UserService(user_repository)
+app.state.article_service = ArticleService(user_repository)
 pets_repository = PetsRepository()
 app.state.pets_service = PetService(pets_repository)
 app.include_router(router)

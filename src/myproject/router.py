@@ -7,6 +7,8 @@ from starlette.status import HTTP_201_CREATED, HTTP_409_CONFLICT
 
 from myproject.models import User
 from myproject.schemas import (
+    ArticleCreate,
+    ArticleResponse,
     PetCreate,
     StatusResponse,
     UserCreate,
@@ -14,7 +16,7 @@ from myproject.schemas import (
     emailResponse,
     petResponse,
 )
-from myproject.services import PetService, UserService
+from myproject.services import ArticleService, PetService, UserService
 
 router = APIRouter()
 users_database = dict[str, User]()
@@ -30,6 +32,13 @@ def get_pet_service(request: Request) -> PetService:
 
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
 PetServiceDep = Annotated[PetService, Depends(get_pet_service)]
+
+
+def get_article_service(request: Request) -> ArticleService:
+    return request.app.state.article_service
+
+
+ArticleServiceDep = Annotated[ArticleService, Depends(get_article_service)]
 
 
 async def get_session(request: Request) -> AsyncSession:
@@ -115,12 +124,15 @@ async def get_all_pets(
 async def signup(
     user: UserCreate, user_service: UserServiceDep, session: SessionDep
 ) -> UserResponse:
-    await user_service.signup(user, session)
+    created_user = await user_service.signup(user, session)
+    return UserResponse(name=created_user.name, email=created_user.email)
 
 
 @router.get("/users/id/{id}")
-async def get_user_by_id(id: int, user_service: UserServiceDep) -> UserResponse:
-    user = await user_service.get_by_id(id)
+async def get_user_by_id(
+    id: int, user_service: UserServiceDep, session: SessionDep
+) -> UserResponse:
+    user = await user_service.get_by_id(id, session)
     return UserResponse(
         name=user.name,
         email=user.email,
@@ -128,6 +140,31 @@ async def get_user_by_id(id: int, user_service: UserServiceDep) -> UserResponse:
 
 
 @router.get("/users")
-async def get_all_users(user_service: UserServiceDep) -> list[UserResponse]:
-    users = await user_service.get_all()
+async def get_all_users(
+    user_service: UserServiceDep, session: SessionDep
+) -> list[UserResponse]:
+    users = await user_service.get_all(session)
     return [UserResponse(name=user.name, email=user.email) for user in users]
+
+
+@router.post("/users/{user_id}/articles", status_code=HTTP_201_CREATED)
+async def create_article(
+    user_id: int,
+    body: ArticleCreate,
+    session: SessionDep,
+    service: ArticleServiceDep,
+):
+    await service.create(user_id, body, session)
+
+
+@router.get("/users/{user_id}/articles", status_code=HTTP_201_CREATED)
+async def get_all_articles(
+    user_id: int,
+    session: SessionDep,
+    service: ArticleServiceDep,
+) -> list[ArticleResponse]:
+    articles = await service.get_by_user(user_id, session)
+    return [
+        ArticleResponse(id=a.id, title=a.title, content=a.content)
+        for a in articles
+    ]

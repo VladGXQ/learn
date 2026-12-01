@@ -1,7 +1,6 @@
 from typing import Annotated
 
 from pydantic import BaseModel, EmailStr, StringConstraints
-from starlette.convertors import StringConvertor
 
 
 class StatusResponse(BaseModel):
@@ -36,3 +35,14 @@ class petResponse(BaseModel):
 class UserRole(str):
     ADMIN = "admin"
     USER = "user"
+
+
+class ArticleCreate(BaseModel):
+    title: str
+    content: str
+
+
+class ArticleResponse(BaseModel):
+    id: int
+    title: str
+    content: str

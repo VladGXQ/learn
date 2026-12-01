@@ -1,10 +1,16 @@
 from fastapi import HTTPException
+from sqlalchemy.ext.asyncio import AsyncSession
 from starlette import status
 
-from myproject.models import User, Pet
+from myproject.models import Article, Pet, User
 from myproject.repositories import PetsRepository, UserRepository
-from myproject.schemas import PetCreate, UserCreate, UserRole, petResponse
-from sqlalchemy.ext.asyncio import AsyncSession
+from myproject.schemas import (
+    ArticleCreate,
+    PetCreate,
+    UserCreate,
+    UserRole,
+    petResponse,
+)
 
 
 class UserService:
@@ -14,7 +20,7 @@ class UserService:
     async def signup(self, user: UserCreate, session: AsyncSession) -> User:
         all_users = await self.__user_repository.get_all(session)
 
-        l_em = await self.__user_repository.check_vse(user.login, user.email)
+        l_em = await self.__user_repository.check_vse(user.login, user.email, all_users)
         if not l_em:
             raise HTTPException(
                 status.HTTP_409_CONFLICT, detail="Такой логин или email уже существует"
@@ -72,3 +78,30 @@ class PetService:
     ) -> list[petResponse]:
         pets = await self.__pets_repository.get_by_name(name, session)
         return [petResponse(id=pet.id, name=pet.name) for pet in pets]
+
+
+class ArticleService:
+    def __init__(self, user_repository: UserRepository):
+        self.__user_repository = user_repository
+
+    async def create(
+        self, user_id: int, body: ArticleCreate, session: AsyncSession
+    ):
+        user_exists = await self.__user_repository.exists_by_id(user_id, session)
+        if not user_exists:
+            raise HTTPException(status.HTTP_404_NOT_FOUND)
+        model = Article(
+            title=body.title, content=body.content, author_id=user_id
+        )
+        await self.__user_repository.save(model, session)
+        return model
+
+    async def get_by_user(
+        self, user_id: int, session: AsyncSession
+    ) -> list[Article]:
+        user = await self.__user_repository.get_by_id(user_id, session)
+        if user is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, detail="User not found")
+
+        articles: list[Article] = await user.awaitable_attrs.articles
+        return articles
