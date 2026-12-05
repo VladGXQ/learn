@@ -53,13 +53,30 @@ class UserService:
 
 
 class PetService:
-    def __init__(self, pets_repository: PetsRepository):
+    def __init__(
+        self, user_repository: UserRepository, pets_repository: PetsRepository
+    ):
+        self.__user_repository = user_repository
         self.__pets_repository = pets_repository
 
-    async def create_pet(self, pet: PetCreate, session: AsyncSession) -> petResponse:
-        model = Pet(name=pet.name)
+    async def create_pet(
+        self, owner_id: int, body: PetCreate, session: AsyncSession
+    ) -> petResponse:
+        model = Pet(name=body.name, owner_id=owner_id)
+        owner_exists = await self.__user_repository.get_by_id(owner_id, session)
+        if not owner_exists:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Owner not found")
         await self.__pets_repository.save(model, session)
         return petResponse(id=model.id, name=model.name)
+
+    async def get_pets_by_owner_id(
+        self, owner_id: int, session: AsyncSession
+    ) -> list[petResponse]:
+        owner_exists = await self.__user_repository.get_by_id(owner_id, session)
+        if not owner_exists:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Owner not found")
+        pets: list[Pet] = await owner_exists.awaitable_attrs.pets
+        return [petResponse(id=pet.id, name=pet.name) for pet in pets]
 
     async def get_pet_by_id(self, pet_id: int, session: AsyncSession) -> petResponse:
         model = await self.__pets_repository.get_by_id(pet_id, session)
@@ -84,21 +101,15 @@ class ArticleService:
     def __init__(self, user_repository: UserRepository):
         self.__user_repository = user_repository
 
-    async def create(
-        self, user_id: int, body: ArticleCreate, session: AsyncSession
-    ):
+    async def create(self, user_id: int, body: ArticleCreate, session: AsyncSession):
         user_exists = await self.__user_repository.exists_by_id(user_id, session)
         if not user_exists:
             raise HTTPException(status.HTTP_404_NOT_FOUND)
-        model = Article(
-            title=body.title, content=body.content, author_id=user_id
-        )
+        model = Article(title=body.title, content=body.content, author_id=user_id)
         await self.__user_repository.save(model, session)
         return model
 
-    async def get_by_user(
-        self, user_id: int, session: AsyncSession
-    ) -> list[Article]:
+    async def get_by_user(self, user_id: int, session: AsyncSession) -> list[Article]:
         user = await self.__user_repository.get_by_id(user_id, session)
         if user is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, detail="User not found")

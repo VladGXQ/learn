@@ -78,14 +78,24 @@ def get_user(login: str) -> UserResponse:
 
 
 # Создание животного
-@router.post("/pets", status_code=201)
+@router.post("/users/{owner_id}/pets", status_code=201)
 async def create_pet(
+    owner_id: int,
     pet: PetCreate,
     pet_service: PetServiceDep,
     session: SessionDep,
 ) -> int:
-    create_pet_response = await pet_service.create_pet(pet, session)
+    create_pet_response = await pet_service.create_pet(owner_id, pet, session)
     return create_pet_response.id
+
+
+@router.get("/users/{owner_id}/pets", status_code=200)
+async def get_pets_by_owner(
+    owner_id: int,
+    pet_service: PetServiceDep,
+    session: SessionDep,
+) -> list[petResponse]:
+    return await pet_service.get_pets_by_owner_id(owner_id, session)
 
 
 @router.get("/pets/search")
@@ -165,6 +175,5 @@ async def get_all_articles(
 ) -> list[ArticleResponse]:
     articles = await service.get_by_user(user_id, session)
     return [
-        ArticleResponse(id=a.id, title=a.title, content=a.content)
-        for a in articles
+        ArticleResponse(id=a.id, title=a.title, content=a.content) for a in articles
     ]

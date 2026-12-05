@@ -31,15 +31,17 @@ class User(Base):
     role: Mapped[UserRole] = mapped_column(
         String(10), nullable=False, default=UserRole.USER
     )
-    articles: Mapped[list["Article"]] = relationship(
-        "Article", back_populates="author"
-    )
+    articles: Mapped[list["Article"]] = relationship("Article", back_populates="author")
+    pets: Mapped[list["Pet"]] = relationship("Pet", back_populates="owner")
+
 
 class Pet(Base):
     __tablename__ = "pets"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    owner: Mapped["User"] = relationship("User", back_populates="pets")
 
 
 class Article(Base):
@@ -47,6 +49,6 @@ class Article(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     title: Mapped[str] = mapped_column(String(200), nullable=False)
-    content: Mapped[str]= mapped_column(String(1000), nullable=False)
+    content: Mapped[str] = mapped_column(String(1000), nullable=False)
     author_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
     author: Mapped["User"] = relationship("User", back_populates="articles")
